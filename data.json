@@ -1,15 +1,15 @@
 {
   "aix": {
-    "current": "2026-09-08",
-    "next": "2026-09-22",
+    "current": "2026-11-16",
+    "next": "2026-12-01",
     "adresse1": "18 Boulevard du Maréchal Juin",
     "adresse2": "13090 Aix-en-Provence"
   },
   "marseille": {
-    "current": "2026-09-15",
-    "next": "2026-09-29",
+    "current": "2026-11-10",
+    "next": "2026-11-24",
     "adresse1": "22 rue Montgrand",
     "adresse2": "13006 Marseille"
   },
-  "lastUpdate": "20/08/2026 à 14h28"
+  "lastUpdate": "04/11/2026 à 15h35"
 }
