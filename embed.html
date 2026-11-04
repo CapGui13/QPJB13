@@ -51,13 +51,13 @@ footer{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap
 <section class="event aix" aria-labelledby="aix-title">
 <div class="date" aria-label="Date de la prochaine soirée d'Aix"><div class="day" id="aix-day">–</div><div class="month" id="aix-month">…</div></div>
 <div><h2 id="aix-title">Aix-en-Provence</h2>
-<div class="details"><strong>Mardi <span id="aix-date">…</span></strong> · 19 h – 22 h 30
+<div class="details"><strong><span id="aix-date">…</span></strong> · 19 h – 22 h 30
 <span class="address"><span id="aix-addr1"></span><br><span id="aix-addr2"></span></span></div></div>
 </section>
 <section class="event marseille" aria-labelledby="mar-title">
 <div class="date" aria-label="Date de la prochaine soirée de Marseille"><div class="day" id="mar-day">–</div><div class="month" id="mar-month">…</div></div>
 <div><h2 id="mar-title">Marseille</h2>
-<div class="details"><strong>Mardi <span id="mar-date">…</span></strong> · 19 h – 22 h 30
+<div class="details"><strong><span id="mar-date">…</span></strong> · 19 h – 22 h 30
 <span class="address"><span id="mar-addr1"></span><br><span id="mar-addr2"></span></span></div></div>
 </section>
 </main>
@@ -69,6 +69,7 @@ footer{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap
 'use strict';
 const MONTHS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
 const SHORT=['JANV','FÉVR','MARS','AVR','MAI','JUIN','JUIL','AOÛT','SEPT','OCT','NOV','DÉC'];
+const WEEKDAYS=['Dimanche','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'];
 const el=id=>document.getElementById(id);
 function parseISO(iso){if(!iso)return null;const [y,m,d]=iso.split('-').map(Number);return y&&m&&d?new Date(y,m-1,d):null;}
 function prochaineDate(bloc){
@@ -88,7 +89,7 @@ function render(prefix,bloc){
  const d=prochaineDate(bloc);
  el(prefix+'-day').textContent=d?String(d.getDate()):'–';
  el(prefix+'-month').textContent=d?SHORT[d.getMonth()]:'–';
- el(prefix+'-date').textContent=d?d.getDate()+' '+MONTHS[d.getMonth()]:'à venir';
+ el(prefix+'-date').textContent=d?WEEKDAYS[d.getDay()]+' '+d.getDate()+' '+MONTHS[d.getMonth()]:'à venir';
  el(prefix+'-addr1').textContent=bloc.adresse1||'';
  el(prefix+'-addr2').textContent=bloc.adresse2||'';
 }
