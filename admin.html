@@ -451,7 +451,7 @@
     <!-- ÉCRAN DE CONNEXION -->
     <div class="lock-screen" id="lock-screen">
       <div class="lock-icon">🔒</div>
-      <h2 id="lock-title">Accès protégé</h2>
+      <h2 id="lock-title">Accès au panneau</h2>
       <p id="lock-desc">Entre le mot de passe d'accès pour ce panneau.</p>
       <input type="password" id="password-input" placeholder="Mot de passe" style="margin-bottom:12px;">
       <button class="btn-primary" style="width:100%;" onclick="handleLogin()" id="lock-btn">Entrer</button>
@@ -481,8 +481,9 @@
           <!-- Champs réglages, révélés une fois déverrouillé -->
           <div id="settings-fields" style="display:none;">
             <p class="sub">
-              Ces informations restent uniquement enregistrées dans ce navigateur, sur cet appareil.
-              Elles ne sont jamais envoyées ailleurs qu'à GitHub.
+              Le dépôt et la branche restent enregistrés sur cet appareil. Le jeton GitHub reste
+              uniquement en mémoire jusqu’au rechargement ou à la déconnexion.
+              Les mots de passe locaux masquent l’interface ; seuls les droits GitHub autorisent une publication.
             </p>
             <div class="row2">
               <div>
@@ -506,7 +507,7 @@
             </div>
             <label>Jeton d'accès GitHub (Personal Access Token)</label>
             <div style="position:relative;">
-              <input type="password" id="gh-token" placeholder="ghp_..." style="padding-right:42px;">
+              <input type="password" id="gh-token" placeholder="Jeton GitHub" autocomplete="off" spellcheck="false" style="padding-right:42px;">
               <span onclick="toggleTokenVisibility()" id="token-eye"
                     style="position:absolute; right:12px; top:50%; transform:translateY(-50%); cursor:pointer; font-size:15px; user-select:none;"
                     title="Afficher / masquer le jeton">👁</span>
@@ -615,6 +616,7 @@ async function sha256(text){
 
 async function handleLogin(){
   const pwd = document.getElementById('password-input').value;
+  document.getElementById('password-input').value = '';
   const status = document.getElementById('lock-status');
   if(!pwd){ status.textContent = 'Entre un mot de passe.'; status.className='status err'; return; }
 
@@ -645,6 +647,9 @@ async function unlock(){
 
 function logout(){
   sessionStorage.removeItem('qpjb-admin-unlocked');
+  sessionStorage.removeItem('qpjb-settings-unlocked');
+  githubToken = '';
+  clearCredentialFields();
   location.href = 'index.html';
 }
 
@@ -663,6 +668,7 @@ const SETTINGS_PASSWORD_HASH = "cdc0466a5b4388ae980dd2d9eb840e03c7f9fbfe281bf92c
 
 async function handleSettingsLogin(){
   const pwd = document.getElementById('settings-password-input').value;
+  document.getElementById('settings-password-input').value = '';
   const status = document.getElementById('settings-lock-status');
   if(!pwd){ status.textContent = 'Entre un mot de passe.'; status.className = 'status err'; return; }
 
@@ -694,39 +700,64 @@ function toggleTokenVisibility(){
   }
 }
 
-function saveSettings(){
-  const settings = {
-    owner: document.getElementById('gh-owner').value.trim(),
-    repo: document.getElementById('gh-repo').value.trim(),
-    branch: document.getElementById('gh-branch').value.trim() || 'main',
-    path: 'data.json', // figé en dur — ce panneau ne publie plus que data.json
-    token: document.getElementById('gh-token').value.trim()
-  };
-  localStorage.setItem('qpjb-gh-settings', JSON.stringify(settings));
-  const status = document.getElementById('settings-status');
-  status.textContent = '✓ Réglages enregistrés sur cet appareil';
-  status.className = 'status ok';
-  setTimeout(()=> status.textContent='', 4000);
+// The GitHub token is kept in this page's memory, never browser storage.
+const SETTINGS_KEY = 'qpjb-gh-settings';
+let githubToken = '';
+function safeGitHubSettings(value){
+  const read = (key, fallback) => typeof value?.[key] === 'string' && value[key].trim() ? value[key].trim() : fallback;
+  return { owner: read('owner','capgui13'), repo: read('repo','QPJB13'), branch: read('branch','main'), path: 'data.json' };
 }
-
+function readGitHubSettings(){
+  try { return safeGitHubSettings(JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}')); }
+  catch { return safeGitHubSettings({}); }
+}
+function purgeLegacyToken(){
+  try {
+    const raw = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
+    if(raw && Object.prototype.hasOwnProperty.call(raw,'token')) {
+      // Remove the stored credential before re-saving non-secret settings.
+      localStorage.removeItem(SETTINGS_KEY);
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(safeGitHubSettings(raw)));
+    }
+  } catch {}
+}
+function clearCredentialFields(){
+  ['password-input','settings-password-input','gh-token'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('gh-token').type = 'password';
+  document.getElementById('token-eye').textContent = '👁';
+}
+function saveSettings(){
+  const status = document.getElementById('settings-status');
+  if(sessionStorage.getItem('qpjb-admin-unlocked') !== '1' || sessionStorage.getItem('qpjb-settings-unlocked') !== '1') return;
+  const previous = readGitHubSettings();
+  const settings = safeGitHubSettings({
+    owner: document.getElementById('gh-owner').value,
+    repo: document.getElementById('gh-repo').value,
+    branch: document.getElementById('gh-branch').value
+  });
+  const enteredToken = document.getElementById('gh-token').value.trim();
+  try {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    const unchanged = ['owner','repo','branch'].every(key => previous[key] === settings[key]);
+    githubToken = enteredToken || (unchanged ? githubToken : '');
+    clearCredentialFields();
+    status.textContent = githubToken ? '✓ Réglages enregistrés ; jeton conservé pour cette page' : '✓ Réglages enregistrés ; jeton à renseigner';
+    status.className = 'status ok';
+  } catch {
+    status.textContent = 'Impossible d’enregistrer les réglages sur cet appareil.';
+    status.className = 'status err';
+  }
+}
 function chargerReglages(){
   if(sessionStorage.getItem('qpjb-settings-unlocked') === '1'){
     document.getElementById('settings-lock').style.display = 'none';
     document.getElementById('settings-fields').style.display = 'block';
   }
-  try{
-    const s = JSON.parse(localStorage.getItem('qpjb-gh-settings'));
-    if(s){
-      document.getElementById('gh-owner').value = s.owner || 'capgui13';
-      document.getElementById('gh-repo').value = s.repo || 'QPJB13';
-      document.getElementById('gh-branch').value = s.branch || 'main';
-      document.getElementById('gh-token').value = s.token || '';
-    } else {
-      document.getElementById('gh-owner').value = 'capgui13';
-      document.getElementById('gh-repo').value = 'QPJB13';
-      document.getElementById('gh-branch').value = 'main';
-    }
-  }catch(e){}
+  const settings = readGitHubSettings();
+  document.getElementById('gh-owner').value = settings.owner;
+  document.getElementById('gh-repo').value = settings.repo;
+  document.getElementById('gh-branch').value = settings.branch;
+  document.getElementById('gh-token').value = '';
 }
 
 
@@ -1186,8 +1217,9 @@ async function publier(){
   const status = document.getElementById('status');
   const btn = document.getElementById('publish-btn');
 
-  const settings = JSON.parse(localStorage.getItem('qpjb-gh-settings') || '{}');
-  const { owner, repo, branch, token } = settings;
+  if(sessionStorage.getItem('qpjb-admin-unlocked') !== '1') return;
+  const { owner, repo, branch } = readGitHubSettings();
+  const token = githubToken;
   const path = 'data.json'; // figé en dur — ignore toute ancienne valeur sauvegardée
 
   if(!owner || !repo || !token){
@@ -1201,11 +1233,11 @@ async function publier(){
   status.textContent = 'Mise à jour en cours…';
   status.className = 'status pending';
 
-  const apiUrl = `https://api.github.com/repos/${owner}/${repo}/contents/${path}`;
+  const apiUrl = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${path}`;
 
   try{
     // 1. Récupérer le sha du fichier existant
-    const getRes = await fetch(`${apiUrl}?ref=${branch}`, {
+    const getRes = await fetch(`${apiUrl}?ref=${encodeURIComponent(branch)}`, {
       headers: {
         'Authorization': `Bearer ${token}`,
         'Accept': 'application/vnd.github+json'
@@ -1247,7 +1279,7 @@ async function publier(){
       throw new Error(`Publication refusée (${putRes.status}) : ${errData.message || 'erreur inconnue'}`);
     }
 
-    status.textContent = '✓ Site mis à jour avec succès';
+    status.textContent = '✓ Données enregistrées sur GitHub ; publication du site en cours.';
     status.className = 'status ok';
   } catch(err){
     status.textContent = '✗ ' + err.message;
@@ -1258,6 +1290,7 @@ async function publier(){
 }
 
 /* ---------------- Démarrage ---------------- */
+purgeLegacyToken();
 if(sessionStorage.getItem('qpjb-admin-unlocked') === '1'){
   unlock();
 }
